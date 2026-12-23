@@ -14,7 +14,7 @@ use tokio::sync::Mutex;
 use url::Url;
 
 pub const DEFAULT_BASE: &str = "https://notebook.google.com";
-const DEFAULT_BL: &str = "boq_labs-tailwind-frontend_20260802.02_p0";
+const DEFAULT_BL: &str = "boq_labs-tailwind-frontend_20261116.14_p0";
 const ROTATE_URL: &str = "https://accounts.google.com/RotateCookies";
 const PERSONAL_HOSTS: [&str; 2] = ["notebook.google.com", "notebooklm.google.com"];
 /// Agent du navigateur intégré de l'app, dont proviennent les cookies.
@@ -406,15 +406,11 @@ impl Inner {
         Ok(ids)
     }
 
+    /// Quiz du Studio dans la langue du client, limité aux QCM à une seule bonne réponse
+    /// (le seul format affiché par l'app).
     pub async fn create_quiz(&self, notebook_id: &str, instructions: Option<&str>, quantity: u8, difficulty: u8) -> Result<String> {
         let ids = self.all_source_triples(notebook_id).await?;
-        let triple: Vec<Value> = ids.iter().map(|i| json!([[i]])).collect();
-        let params = json!([
-            rows::artifact_options(),
-            notebook_id,
-            [null, null, 4, triple, null, null, null, null, null,
-             [null, [2, null, instructions, null, null, null, null, [quantity.clamp(1, 3), difficulty.clamp(1, 3)]]]]
-        ]);
+        let params = rows::quiz_params(notebook_id, &ids, instructions, quantity, difficulty, Some(&self.hl), true);
         let r = self.rpc("R7cb6c", params, &Self::nb_path(notebook_id), false).await?;
         rows::created_artifact_id(&r)
     }
@@ -422,14 +418,7 @@ impl Inner {
     /// Résumé audio : format 2 = bref (court), 1 = approfondi ; durée 1 = courte, 2 = normale.
     pub async fn create_audio(&self, notebook_id: &str, instructions: Option<&str>, language: &str, short: bool) -> Result<String> {
         let ids = self.all_source_triples(notebook_id).await?;
-        let triple: Vec<Value> = ids.iter().map(|i| json!([[i]])).collect();
-        let double: Vec<Value> = ids.iter().map(|i| json!([i])).collect();
-        let (length, format) = if short { (1, 2) } else { (2, 1) };
-        let params = json!([
-            rows::artifact_options(),
-            notebook_id,
-            [null, null, 1, triple, null, null, [null, [instructions, length, null, double, language, null, format]]]
-        ]);
+        let params = rows::audio_params(notebook_id, &ids, instructions, language, short);
         let r = self.rpc("R7cb6c", params, &Self::nb_path(notebook_id), false).await?;
         rows::created_artifact_id(&r)
     }

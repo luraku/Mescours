@@ -364,9 +364,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _message.value = "Lecture de la session Google impossible : ${e.message}"
             return@launch
         }
-        if ("__Secure-1PSIDTS" !in export.names) {
+        if (!GoogleSession.isUsable(export.names)) {
             _busy.value = null
-            _message.value = "Google n'a pas fourni le cookie __Secure-1PSIDTS à l'app " +
+            _message.value = "Session Google incomplète " +
                 "(cookies trouvés : ${export.names.sorted().joinToString(", ")}). " +
                 "Rechargez NotebookLM puis réessayez, ou utilisez « Coller des cookies exportés »."
             return@launch

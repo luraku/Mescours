@@ -77,7 +77,6 @@ class EmbeddedNotebookLmEngine(
     }
 
     override suspend fun structureCourse(pages: List<File>, subject: String, grade: String): StructuredCourse = call { c ->
-        runCatching { c.ensureOutputLanguage(language) }
         val title = "Mes Cours · $subject · " + SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE).format(Date())
         val notebookId = c.createNotebook(title)
         val tmpDir = File(cacheDir, "nlm-upload").apply { mkdirs() }
@@ -104,8 +103,7 @@ class EmbeddedNotebookLmEngine(
         // 1) Générateur de quiz du Studio NotebookLM.
         val studio = runCatching {
             call { c ->
-                runCatching { c.ensureOutputLanguage(language) }
-                val quantity: UByte = when { count <= 5 -> 1u; count <= 10 -> 2u; else -> 3u }
+                        val quantity: UByte = when { count <= 5 -> 1u; count <= 10 -> 2u; else -> 3u }
                 val id = c.createQuiz(nb, NotebookPrompts.quizInstructions(course.subject, grade, theme.title), quantity, 2u)
                 awaitArtifact(c, nb, id, timeoutMs = 7 * 60_000L)
                 convertStudioQuiz(c.quizJson(nb, id))
@@ -125,7 +123,6 @@ class EmbeddedNotebookLmEngine(
     // ------------------------------------------------------------ résumé audio
 
     suspend fun startAudio(course: Course, theme: Theme, grade: String, short: Boolean): String = call { c ->
-        runCatching { c.ensureOutputLanguage(language) }
         c.createAudio(notebookOf(course), NotebookPrompts.audioInstructions(course.subject, grade, theme.title), language, short)
     }
 

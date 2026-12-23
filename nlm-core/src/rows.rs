@@ -13,6 +13,49 @@ pub fn artifact_options() -> Value {
     serde_json::json!([2, null, null, [1, null, null, null, null, null, null, null, null, null, [1]], [[1, 4, 8, 2, 3, 6]]])
 }
 
+/// Types de questions du Studio (`QuizQuestionType`) : 1 à trous, 2 QCM, 3 choix multiples,
+/// 4 réponse libre. Le protocole transmet les types à **éviter**.
+pub const QUIZ_AVOID_ALL_BUT_SINGLE_CHOICE: [u8; 3] = [1, 3, 4];
+
+/// Paramètres CREATE_ARTIFACT d'un quiz (notebooklm-py 0.8.7, `encode_creation`) :
+/// options `[quantité, difficulté]` (+ `null, [types évités]`), langue en `config[1][3]`.
+pub fn quiz_params(
+    notebook_id: &str,
+    source_ids: &[String],
+    instructions: Option<&str>,
+    quantity: u8,
+    difficulty: u8,
+    language: Option<&str>,
+    single_choice_only: bool,
+) -> Value {
+    let triple: Vec<Value> = source_ids.iter().map(|i| serde_json::json!([[i]])).collect();
+    let mut options = vec![Value::from(quantity.clamp(1, 3)), Value::from(difficulty.clamp(1, 3))];
+    if single_choice_only {
+        options.push(Value::Null);
+        options.push(serde_json::json!(QUIZ_AVOID_ALL_BUT_SINGLE_CHOICE));
+    }
+    let language = language.filter(|l| !l.is_empty());
+    serde_json::json!([
+        artifact_options(),
+        notebook_id,
+        [null, null, 4, triple, null, null, null, null, null,
+         [null, [2, null, instructions, language, null, null, null, options]]]
+    ])
+}
+
+/// Paramètres CREATE_ARTIFACT d'un résumé audio : format 2 = bref, 1 = approfondi ;
+/// durée 1 = courte, 2 = normale.
+pub fn audio_params(notebook_id: &str, source_ids: &[String], instructions: Option<&str>, language: &str, short: bool) -> Value {
+    let triple: Vec<Value> = source_ids.iter().map(|i| serde_json::json!([[i]])).collect();
+    let double: Vec<Value> = source_ids.iter().map(|i| serde_json::json!([i])).collect();
+    let (length, format) = if short { (1, 2) } else { (2, 1) };
+    serde_json::json!([
+        artifact_options(),
+        notebook_id,
+        [null, null, 1, triple, null, null, [null, [instructions, length, null, double, language, null, format]]]
+    ])
+}
+
 pub fn notebook_count(result: &Value) -> u32 {
     result.get(0).and_then(Value::as_array).map(|a| a.len() as u32).unwrap_or(0)
 }

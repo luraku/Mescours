@@ -25,6 +25,10 @@ object GoogleSession {
 
     data class Export(val json: String, val names: Set<String>)
 
+    /** Session utilisable : SID + (`__Secure-1PSIDTS` ou une liaison secondaire complète). */
+    fun isUsable(names: Set<String>): Boolean = "SID" in names &&
+        (PSIDTS in names || "OSID" in names || names.containsAll(listOf("APISID", "SAPISID", "LSID")))
+
     fun isSignedIn(): Boolean = read("https://www.google.com/").containsKey("SID")
 
     /**
@@ -34,6 +38,7 @@ object GoogleSession {
     suspend fun export(): Export {
         CookieManager.getInstance().flush()
         if (!read("https://www.google.com/").containsKey(PSIDTS)) {
+            // Facultatif depuis notebooklm-py 0.8.7 si OSID ou APISID+SAPISID+LSID sont présents.
             runCatching { rotateCookies() }
             CookieManager.getInstance().flush()
         }

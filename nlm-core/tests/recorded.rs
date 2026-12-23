@@ -156,3 +156,34 @@ fn source_fulltext() {
     assert!(text.starts_with("Skip to content"), "{}", &text[..60.min(text.len())]);
     assert!(text.lines().count() > 10);
 }
+
+/// Charges utiles de référence de notebooklm-py 0.8.7 (`tests/unit/test_rpc_golden_payloads.py`).
+#[test]
+fn quiz_and_audio_payloads_match_upstream_golden() {
+    let src = vec!["src_alpha".to_string()];
+    let opts = rows::artifact_options();
+    // quiz_options : consignes + quantité/difficulté, sans langue ni filtre.
+    assert_eq!(
+        rows::quiz_params("nb_payload", &src, Some("Make it practical"), 1, 3, None, false),
+        json!([opts, "nb_payload", [null, null, 4, [[["src_alpha"]]], null, null, null, null, null,
+            [null, [2, null, "Make it practical", null, null, null, null, [1, 3]]]]])
+    );
+    // quiz_language : langue en config[1][3].
+    assert_eq!(
+        rows::quiz_params("nb_payload", &src, None, 2, 2, Some("vi"), false),
+        json!([opts, "nb_payload", [null, null, 4, [[["src_alpha"]]], null, null, null, null, null,
+            [null, [2, null, null, "vi", null, null, null, [2, 2]]]]])
+    );
+    // Types de questions : liste des types évités en options[3] (QCM seuls → [1, 3, 4]).
+    let mcq = rows::quiz_params("nb_payload", &src, None, 2, 2, Some("fr"), true);
+    assert_eq!(mcq[2][9][1][7], json!([2, 2, null, [1, 3, 4]]));
+    // audio_explicit_options.
+    let two = vec!["src_alpha".to_string(), "src_beta".to_string()];
+    let mut audio = rows::audio_params("nb_payload", &two, Some("Focus on terminology"), "es", false);
+    audio[2][6][1][1] = json!(1); // l'amont teste une durée courte au format approfondi
+    assert_eq!(
+        audio,
+        json!([opts, "nb_payload", [null, null, 1, [[["src_alpha"]], [["src_beta"]]], null, null,
+            [null, ["Focus on terminology", 1, null, [["src_alpha"], ["src_beta"]], "es", null, 1]]]])
+    );
+}

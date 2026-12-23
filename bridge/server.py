@@ -29,13 +29,13 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-# Langue des contenus générés (quiz du Studio compris). À fixer avant d'importer notebooklm :
+# Langue des contenus générés (transmise à chaque quiz / résumé audio). À fixer avant d'importer notebooklm :
 # NOTEBOOKLM_HL est lu pour le paramètre `hl` de chaque appel.
 LANGUAGE = os.environ.get("MESCOURS_LANGUAGE", "fr").strip() or "fr"
 os.environ.setdefault("NOTEBOOKLM_HL", LANGUAGE)
 
 from notebooklm import NotebookLMClient  # noqa: E402
-from notebooklm.types import AudioFormat, AudioLength, QuizDifficulty, QuizQuantity  # noqa: E402
+from notebooklm.types import AudioFormat, AudioLength, QuizDifficulty, QuizQuantity, QuizQuestionType  # noqa: E402
 
 import prompts  # noqa: E402
 
@@ -81,25 +81,6 @@ def require_token(authorization: str = Header(default="")) -> None:
 
 def client() -> NotebookLMClient:
     return NotebookLMClient.from_storage(profile=NOTEBOOKLM_PROFILE)
-
-
-_language_ok = False
-
-
-async def ensure_output_language(nlm: NotebookLMClient) -> None:
-    """Le générateur de quiz du Studio suit la « langue de sortie » du compte NotebookLM
-    (anglais par défaut), pas la consigne : on la règle sur LANGUAGE une fois par démarrage."""
-    global _language_ok
-    if _language_ok:
-        return
-    try:
-        current = await nlm.settings.get_output_language()
-        if (current or "").lower() != LANGUAGE.lower():
-            await nlm.settings.set_output_language(LANGUAGE)
-            log.info("Langue de sortie NotebookLM : %s → %s", current, LANGUAGE)
-        _language_ok = True
-    except Exception as e:  # ne bloque pas la génération
-        log.warning("Impossible de régler la langue de sortie NotebookLM (%s) : %s", LANGUAGE, e)
 
 
 # ---------------------------------------------------------------- utilitaires
@@ -242,8 +223,7 @@ async def create_course(
                 except Exception as e:  # le texte intégral est un bonus, pas un prérequis
                     log.warning("Texte intégral indisponible pour %s : %s", s.id, e)
 
-            await ensure_output_language(nlm)
-            answer = await nlm.chat.ask(nb.id, prompts.structure(subject, grade))
+                answer = await nlm.chat.ask(nb.id, prompts.structure(subject, grade))
             data = parse_json_answer(answer.answer)
 
     themes = data.get("themes") or []
@@ -260,7 +240,6 @@ async def create_course(
 @app.post("/courses/{notebook_id}/quiz")
 async def create_quiz(notebook_id: str, req: ThemeRequest, _: None = Depends(require_token)) -> dict[str, Any]:
     async with client() as nlm:
-        await ensure_output_language(nlm)
         # 1) Le générateur de quiz officiel du Studio NotebookLM.
         try:
             status = await nlm.artifacts.generate_quiz(
@@ -268,6 +247,10 @@ async def create_quiz(notebook_id: str, req: ThemeRequest, _: None = Depends(req
                 instructions=prompts.quiz_instructions(req.subject, req.grade, req.theme),
                 quantity=quiz_quantity(req.count),
                 difficulty=QuizDifficulty.MEDIUM,
+                # notebooklm-py 0.8.7 : langue propre au quiz, et QCM à une seule bonne
+                # réponse (le format affiché par l'app).
+                language=LANGUAGE,
+                question_types=[QuizQuestionType.MULTIPLE_CHOICE],
             )
             final = await nlm.artifacts.wait_for_completion(notebook_id, status.task_id, timeout=GENERATION_TIMEOUT)
             if not final.is_complete:
@@ -321,7 +304,6 @@ async def start_audio(notebook_id: str, req: AudioRequest, _: None = Depends(req
     """Lance un « Résumé audio » NotebookLM (podcast) ; à suivre avec GET …/audio/{taskId}."""
     short = req.length != "default"
     async with client() as nlm:
-        await ensure_output_language(nlm)
         status = await nlm.artifacts.generate_audio(
             notebook_id,
             language=LANGUAGE,
