@@ -52,6 +52,8 @@ import fr.mescours.app.ui.screens.GameScreen
 import fr.mescours.app.ui.screens.HomeScreen
 import fr.mescours.app.ui.screens.NotebookLmLoginScreen
 import fr.mescours.app.ui.screens.QuizScreen
+import fr.mescours.app.ui.screens.RunnerGameScreen
+import fr.mescours.app.ui.screens.RunnerMenuScreen
 import fr.mescours.app.ui.screens.SettingsScreen
 import fr.mescours.app.ui.screens.SubjectScreen
 import fr.mescours.app.ui.screens.ThemeScreen
@@ -92,6 +94,7 @@ private fun App(vm: AppViewModel) {
                     onCapture = { nav.navigate("capture") },
                     onSettings = { nav.navigate("settings") },
                     onAchievements = { nav.navigate("achievements") },
+                    onRunner = { nav.navigate("runner-menu") },
                 )
             }
             composable("capture") {
@@ -101,6 +104,12 @@ private fun App(vm: AppViewModel) {
             }
             composable("settings") {
                 SettingsScreen(vm, onBack = { nav.popBackStack() }, onNotebookLmLogin = { nav.navigate("nlm-login") })
+            }
+            composable("runner-menu") {
+                RunnerMenuScreen(vm, onBack = { nav.popBackStack() }, onPlay = { mode -> nav.navigate("runner/$mode") })
+            }
+            composable("runner/{mode}") { entry ->
+                RunnerGameScreen(vm, entry.arguments?.getString("mode").orEmpty(), onBack = { nav.popBackStack() })
             }
             composable("achievements") { AchievementsScreen(vm, onBack = { nav.popBackStack() }) }
             composable("nlm-login") { NotebookLmLoginScreen(vm, onBack = { nav.popBackStack() }) }
@@ -125,7 +134,8 @@ private fun App(vm: AppViewModel) {
                     onQuiz = { nav.navigate("quiz/$c/$t") },
                     onExercises = { nav.navigate("exercises/$c/$t") },
                     onOpenCourse = { nav.navigate("course/$c") },
-                    onGame = { kind -> nav.navigate("game/$c/$t/$kind") })
+                    onGame = { kind -> nav.navigate("game/$c/$t/$kind") },
+                    onRunner = { nav.navigate("runner/" + Uri.encode("theme:$c:$t")) })
             }
             composable("game/{courseId}/{themeId}/{kind}") { entry ->
                 GameScreen(

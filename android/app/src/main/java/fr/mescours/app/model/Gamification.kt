@@ -24,6 +24,9 @@ data class ChildProgress(
     val gamesPlayed: Map<String, Int> = emptyMap(),
     /** Cartes mémoire marquées « je savais ». */
     val cardsKnown: Int = 0,
+    /** Course aux portes : meilleur score et plus long combo. */
+    val runnerBest: Int = 0,
+    val runnerBestCombo: Int = 0,
 )
 
 data class Level(val number: Int, val title: String, val emoji: String, val minXp: Int, val nextXp: Int?) {
@@ -55,6 +58,8 @@ sealed interface ProgressEvent {
     data object CourseAdded : ProgressEvent
     /** Partie d'un jeu d'apprentissage terminée ([kind] : truefalse, fillblank, match, flashcards). */
     data class GameFinished(val themeId: String, val kind: String, val correct: Int, val total: Int) : ProgressEvent
+    /** Partie de course aux portes terminée ([mode] : calcul, conjugaison, cours). */
+    data class RunnerFinished(val mode: String, val correct: Int, val total: Int, val score: Int, val bestCombo: Int) : ProgressEvent
 }
 
 object Gamification {
@@ -66,6 +71,9 @@ object Gamification {
     const val XP_GAME = 6
     const val XP_GAME_PER_CORRECT = 2
     const val XP_GAME_PERFECT_BONUS = 10
+    const val XP_RUNNER = 5
+    const val XP_RUNNER_PER_CORRECT = 2
+    const val XP_RUNNER_COMBO_BONUS = 15
     val GAME_KINDS = listOf("truefalse", "fillblank", "match", "flashcards")
 
     private val LEVELS = listOf(
@@ -109,6 +117,9 @@ object Gamification {
         },
         Badge("games20", "🎮", "Joueur assidu", "Terminer 20 jeux d'apprentissage") { p, _ -> p.gamesPlayed.values.sum() >= 20 },
         Badge("cards50", "🐘", "Mémoire d'éléphant", "50 cartes mémoire sues") { p, _ -> p.cardsKnown >= 50 },
+        Badge("runner_first", "🏃", "En piste !", "Terminer une course aux portes") { p, _ -> p.runnerBest > 0 || (p.gamesPlayed["runner"] ?: 0) > 0 },
+        Badge("runner_combo10", "🚀", "Inarrêtable", "Enchaîner 10 bonnes portes dans une course") { p, _ -> p.runnerBestCombo >= 10 },
+        Badge("runner_500", "🏁", "Coureur de fond", "Marquer 500 points dans une course") { p, _ -> p.runnerBest >= 500 },
     )
 
     /**
@@ -144,6 +155,21 @@ object Gamification {
                     pct >= 80 -> "Excellent travail !"
                     pct >= 50 -> "Bien joué !"
                     else -> "Continue, tu progresses !"
+                }
+            }
+            is ProgressEvent.RunnerFinished -> {
+                gained = XP_RUNNER + event.correct * XP_RUNNER_PER_CORRECT + if (event.bestCombo >= 10) XP_RUNNER_COMBO_BONUS else 0
+                val record = event.score > next.runnerBest
+                next = next.copy(
+                    gamesPlayed = next.gamesPlayed + ("runner" to (next.gamesPlayed["runner"] ?: 0) + 1),
+                    correctAnswers = next.correctAnswers + event.correct,
+                    runnerBest = maxOf(next.runnerBest, event.score),
+                    runnerBestCombo = maxOf(next.runnerBestCombo, event.bestCombo),
+                )
+                headline = when {
+                    record && event.score > 0 -> "Nouveau record : ${event.score} points !"
+                    event.bestCombo >= 10 -> "Combo de ${event.bestCombo}, impressionnant !"
+                    else -> "Belle course !"
                 }
             }
             is ProgressEvent.GameFinished -> {

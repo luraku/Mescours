@@ -468,11 +468,13 @@ fun GamesGrid(
     onQuiz: () -> Unit,
     onExercises: () -> Unit,
     onGame: (GameKind) -> Unit,
+    onRunner: () -> Unit,
 ) {
     val color = subjectColor(course.subject)
     data class Tile(val emoji: String, val title: String, val subtitle: String, val ready: Boolean, val onClick: () -> Unit)
     val tiles = listOf(Tile("🧩", "Quiz", "QCM corrigé", theme.quiz.isNotEmpty(), onQuiz)) +
         GameKind.entries.map { k -> Tile(k.emoji, k.title, k.subtitle, gameReady(theme, k)) { onGame(k) } } +
+        Tile("🏃", "Course aux portes", "Les questions de la fiche", theme.quiz.isNotEmpty() || theme.games?.trueFalse.orEmpty().isNotEmpty(), onRunner) +
         Tile("📝", "Exercices", "Avec correction", theme.exercises.isNotEmpty(), onExercises)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("🎮 Révise en jouant")

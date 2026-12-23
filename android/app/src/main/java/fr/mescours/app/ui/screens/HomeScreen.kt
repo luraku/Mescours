@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -78,6 +79,7 @@ fun HomeScreen(
     onCapture: () -> Unit,
     onSettings: () -> Unit,
     onAchievements: () -> Unit,
+    onRunner: () -> Unit,
 ) {
     val library by vm.library.collectAsState()
     val selectedId by vm.selectedChildId.collectAsState()
@@ -145,6 +147,7 @@ fun HomeScreen(
                     onClick = onAchievements,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
+                RunnerEntry(onRunner, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             }
             when {
                 child == null -> EmptyState(
@@ -227,6 +230,28 @@ private fun SubjectCard(subject: String, line1: String, line2: String, onClick: 
                 Text(line2, color = Color.White.copy(alpha = 0.95f), style = MaterialTheme.typography.bodySmall)
             }
         }
+    }
+}
+
+/** Accès à la course aux portes depuis l'accueil. */
+@Composable
+private fun RunnerEntry(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.horizontalGradient(listOf(Color(0xFFFF922B), Color(0xFFFF6B9A))))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("🏃", fontSize = 30.sp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Course aux portes", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+            Text("Calcul mental, conjugaison et tes cours", color = Color.White.copy(alpha = 0.92f), style = MaterialTheme.typography.bodySmall)
+        }
+        Text("Jouer ›", color = Color.White, fontWeight = FontWeight.Bold)
     }
 }
 
