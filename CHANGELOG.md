@@ -1,5 +1,24 @@
 # Journal des versions
 
+## v0.4.0 — course v2, mode infini, trophées et contre-la-montre (23/12/2026)
+
+### Course aux portes
+- ⏳ **Ralentissement systématique** à l'approche des panneaux pour laisser le temps de choisir.
+- 🪙 **Pièces** sur les voies (+2 points) pour inciter à changer de voie.
+- 🚧 **Barrières** aléatoires (−1 vie), jamais dans les derniers mètres avant les portes,
+  jamais sur une pièce ni sur toute la largeur de la piste.
+- ♾️ **Mode infini** : on court jusqu'à la dernière vie, de plus en plus vite ; le **temps de
+  survie** est le record à battre.
+- 🏆 **Trophées** bronze, argent, or et platine : sur le score (bonnes portes × combo + pièces)
+  en classique, sur le temps de survie en infini. Le prochain palier est affiché en fin de partie.
+
+### Contre-la-montre
+- ⏱️ 60 secondes de calcul mental au pavé numérique, adapté à la classe, avec trophées et record.
+
+### Succès
+- Section **Trophées**, nouveaux records (points, survie, contre-la-montre, pièces) et 4 badges :
+  🪙 Tirelire, ⏱️ Survivant, ⚡ Éclair, 🎖️ Médaille d'or.
+
 ## v0.3.0 — course aux portes (23/12/2026)
 
 ### Nouveautés
