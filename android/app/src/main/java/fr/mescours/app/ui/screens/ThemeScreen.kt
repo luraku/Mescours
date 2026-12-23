@@ -58,6 +58,7 @@ fun ThemeScreen(
     onExercises: () -> Unit,
     onOpenCourse: () -> Unit,
     onGame: (String) -> Unit,
+    onRunner: () -> Unit,
 ) {
     val library by vm.library.collectAsState()
     val course = library.courses.find { it.id == courseId }
@@ -108,6 +109,10 @@ fun ThemeScreen(
                     onGame = { kind ->
                         if (!gameReady(theme, kind)) vm.generateGames(course, theme)
                         onGame(kind.id)
+                    },
+                    onRunner = {
+                        if (theme.quiz.isEmpty() && theme.games == null) vm.generateQuiz(course, theme)
+                        onRunner()
                     },
                 )
             }

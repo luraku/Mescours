@@ -1,5 +1,23 @@
 # Journal des versions
 
+## v0.3.0 — course aux portes (23/12/2026)
+
+### Nouveautés
+- 🏃 **Course aux portes** : un mini-jeu d'action. La mascotte court sur trois voies vers des portes
+  qui portent chacune une réponse ; on glisse le doigt (ou on touche un côté de l'écran) pour passer
+  par la bonne. 3 vies ❤️, combo multiplicateur (x2 dès 5 bonnes réponses d'affilée), vitesse qui
+  augmente, correction affichée après chaque erreur.
+- Trois modes, accessibles depuis l'accueil :
+  - 🔢 **Calcul mental** adapté à la classe (additions, tables, divisions, doubles et moitiés,
+    priorités, carrés, fractions) — illimité et sans connexion ;
+  - 📖 **Conjugaison** (présent, futur, imparfait selon la classe) avec des réponses pièges
+    tirées des autres personnes du verbe ;
+  - 📚 **Mes cours** : les QCM et vrai/faux des fiches, ou d'une seule fiche depuis « Révise en jouant ».
+- Record et plus long combo, XP et 3 nouveaux badges : 🏃 En piste !, 🚀 Inarrêtable, 🏁 Coureur de fond.
+
+### Installation
+Télécharger `MesCours-v0.3.0.apk` ci-dessous et l'installer par-dessus la version précédente.
+
 ## v0.2.0 — jeux d'apprentissage et NotebookLM 0.8.7 (23/12/2026)
 
 ### Nouveautés
