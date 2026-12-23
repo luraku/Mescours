@@ -79,6 +79,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         recordProgress(course.childId, ProgressEvent.QuizFinished(theme.id, correct, total))
     }
 
+    fun recordGame(course: Course, theme: Theme, kind: String, correct: Int, total: Int) = viewModelScope.launch {
+        recordProgress(course.childId, ProgressEvent.GameFinished(theme.id, kind, correct, total))
+    }
+
     fun recordExercise(course: Course, key: String) = viewModelScope.launch {
         recordProgress(course.childId, ProgressEvent.ExerciseDone(key))
     }
@@ -519,6 +523,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 audioPollers.remove(themeId)
             }
+        }
+    }
+
+    fun generateGames(course: Course, theme: Theme) = viewModelScope.launch {
+        val grade = childOf(course)?.grade ?: ""
+        _busy.value = "Création des jeux « ${theme.title} »…"
+        try {
+            val games = withFallback(engineFor(course)) { it.generateGames(course, theme, grade) }
+            if (games.trueFalse.isEmpty() && games.fillBlanks.isEmpty() && games.flashcards.isEmpty()) {
+                throw EngineException("Aucun jeu généré, réessayez.")
+            }
+            repo.updateTheme(course.id, theme.id) { it.copy(games = games) }
+        } catch (e: Exception) {
+            _message.value = e.message ?: "Erreur pendant la création des jeux"
+        } finally {
+            _busy.value = null
         }
     }
 

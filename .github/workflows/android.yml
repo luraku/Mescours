@@ -42,6 +42,9 @@ jobs:
         working-directory: nlm-core
         run: cargo test
 
+      - name: Tests unitaires de l'app
+        run: ./gradlew --no-daemon testDebugUnitTest
+
       - name: Construire l'APK debug
         run: ./gradlew --no-daemon assembleDebug -PversionCode=$(git rev-list --count HEAD)
 

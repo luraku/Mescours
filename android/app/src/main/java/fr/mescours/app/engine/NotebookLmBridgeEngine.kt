@@ -3,6 +3,7 @@ package fr.mescours.app.engine
 import fr.mescours.app.model.Course
 import fr.mescours.app.model.Exercise
 import fr.mescours.app.model.ExercisesPayload
+import fr.mescours.app.model.Games
 import fr.mescours.app.model.QuizPayload
 import fr.mescours.app.model.QuizQuestion
 import fr.mescours.app.model.StructuredCourse
@@ -125,6 +126,12 @@ class NotebookLmBridgeEngine(baseUrl: String, private val token: String) : Study
             tmp.renameTo(dest)
         }
     }
+
+    override suspend fun generateGames(course: Course, theme: Theme, grade: String): Games =
+        withContext(Dispatchers.IO) {
+            val raw = call(Request.Builder().url("$base/courses/${notebookOf(course)}/games").post(themeBody(course, theme, grade, 8)))
+            lenientJson.decodeFromString(Games.serializer(), raw).sanitized()
+        }
 
     private fun notebookOf(course: Course) = course.notebookId
         ?: throw EngineException("Ce cours n'a pas de carnet NotebookLM.")

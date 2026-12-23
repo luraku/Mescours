@@ -20,6 +20,10 @@ data class ChildProgress(
     val bestScores: Map<String, Int> = emptyMap(),
     /** Badge débloqué → date (ms). */
     val badges: Map<String, Long> = emptyMap(),
+    /** Parties terminées par type de jeu (truefalse, fillblank, match, flashcards). */
+    val gamesPlayed: Map<String, Int> = emptyMap(),
+    /** Cartes mémoire marquées « je savais ». */
+    val cardsKnown: Int = 0,
 )
 
 data class Level(val number: Int, val title: String, val emoji: String, val minXp: Int, val nextXp: Int?) {
@@ -49,6 +53,8 @@ sealed interface ProgressEvent {
     data class QuizFinished(val themeId: String, val correct: Int, val total: Int) : ProgressEvent
     data class ExerciseDone(val key: String) : ProgressEvent
     data object CourseAdded : ProgressEvent
+    /** Partie d'un jeu d'apprentissage terminée ([kind] : truefalse, fillblank, match, flashcards). */
+    data class GameFinished(val themeId: String, val kind: String, val correct: Int, val total: Int) : ProgressEvent
 }
 
 object Gamification {
@@ -57,6 +63,10 @@ object Gamification {
     const val XP_PER_CORRECT = 3
     const val XP_PERFECT_BONUS = 20
     const val XP_EXERCISE = 8
+    const val XP_GAME = 6
+    const val XP_GAME_PER_CORRECT = 2
+    const val XP_GAME_PERFECT_BONUS = 10
+    val GAME_KINDS = listOf("truefalse", "fillblank", "match", "flashcards")
 
     private val LEVELS = listOf(
         Triple(0, "Débutant", "🌱"),
@@ -94,6 +104,11 @@ object Gamification {
         Badge("subjects3", "🌈", "Touche-à-tout", "Des cours dans 3 matières") { _, s -> s >= 3 },
         Badge("courses10", "📚", "Bibliothécaire", "Ajouter 10 cours") { p, _ -> p.coursesAdded >= 10 },
         Badge("xp1000", "💎", "Mille XP", "Atteindre 1 000 XP") { p, _ -> p.xp >= 1000 },
+        Badge("games_all", "🎲", "Touche-à-jeux", "Essayer les 4 jeux d'apprentissage") { p, _ ->
+            GAME_KINDS.all { (p.gamesPlayed[it] ?: 0) > 0 }
+        },
+        Badge("games20", "🎮", "Joueur assidu", "Terminer 20 jeux d'apprentissage") { p, _ -> p.gamesPlayed.values.sum() >= 20 },
+        Badge("cards50", "🐘", "Mémoire d'éléphant", "50 cartes mémoire sues") { p, _ -> p.cardsKnown >= 50 },
     )
 
     /**
@@ -129,6 +144,21 @@ object Gamification {
                     pct >= 80 -> "Excellent travail !"
                     pct >= 50 -> "Bien joué !"
                     else -> "Continue, tu progresses !"
+                }
+            }
+            is ProgressEvent.GameFinished -> {
+                val perfect = event.total > 0 && event.correct >= event.total
+                gained = XP_GAME + event.correct * XP_GAME_PER_CORRECT + if (perfect) XP_GAME_PERFECT_BONUS else 0
+                next = next.copy(
+                    gamesPlayed = next.gamesPlayed + (event.kind to (next.gamesPlayed[event.kind] ?: 0) + 1),
+                    correctAnswers = next.correctAnswers + event.correct,
+                    cardsKnown = next.cardsKnown + if (event.kind == "flashcards") event.correct else 0,
+                )
+                val pct = if (event.total > 0) event.correct * 100 / event.total else 0
+                headline = when {
+                    perfect -> "Parfait, rien à redire !"
+                    pct >= 70 -> "Très bien joué !"
+                    else -> "Bien essayé, rejoue pour progresser !"
                 }
             }
             is ProgressEvent.ExerciseDone -> {

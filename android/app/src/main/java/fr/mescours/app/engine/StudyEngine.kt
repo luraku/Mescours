@@ -2,6 +2,7 @@ package fr.mescours.app.engine
 
 import fr.mescours.app.model.Course
 import fr.mescours.app.model.Exercise
+import fr.mescours.app.model.Games
 import fr.mescours.app.model.QuizQuestion
 import fr.mescours.app.model.StructuredCourse
 import fr.mescours.app.model.Theme
@@ -16,6 +17,9 @@ interface StudyEngine {
     suspend fun generateQuiz(course: Course, theme: Theme, grade: String, count: Int): List<QuizQuestion>
 
     suspend fun generateExercises(course: Course, theme: Theme, grade: String, count: Int): List<Exercise>
+
+    /** Vrai/faux, textes à trous et cartes mémoire sur un thème. */
+    suspend fun generateGames(course: Course, theme: Theme, grade: String): Games
 }
 
 open class EngineException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -72,6 +76,20 @@ uniquement sur le thème « $themeTitle » du cours fourni. Pour chaque exercice
 $MATH
 """.trimIndent()
 
+    fun games(subject: String, grade: String, themeTitle: String) = GAMES.format(themeTitle, grade, subject)
+
+    /** Consigne commune des jeux (reprise par la passerelle, bridge/prompts.py). */
+    val GAMES = """
+Crée des jeux de révision pour un élève de %2${'$'}s en %3${'$'}s, uniquement sur le thème « %1${'$'}s » du cours.
+1. "trueFalse" : 8 affirmations (environ la moitié vraies), chacune avec "statement", "isTrue" (booléen)
+   et "explanation" (une phrase qui corrige ou confirme).
+2. "fillBlanks" : 6 phrases du cours où un mot ou une courte expression importante (1 à 3 mots) est remplacé
+   par exactement « ___ » : "sentence", "answer" (le mot manquant), "alternatives" (autres réponses acceptables,
+   ex. synonymes ou pluriel), "hint" (un indice).
+3. "flashcards" : 8 cartes mémoire : "front" (une notion ou une question courte), "back" (la réponse, courte).
+Écris en français, niveau adapté à %2${'$'}s. Pour toute formule, utilise la notation LaTeX entre ${'$'}.
+""".trimIndent()
+
     fun themeContext(course: Course, theme: Theme): String = buildString {
         appendLine("COURS : ${course.title} (${course.subject})")
         appendLine("THÈME : ${theme.title}")
@@ -85,6 +103,18 @@ $MATH
             appendLine(course.transcript)
         }
     }
+}
+
+/** Nettoie les jeux : textes à trous sans « ___ » écartés, éléments vides retirés. */
+internal fun Games.sanitized(): Games {
+    val blank = Regex("_{2,}|…{2,}|\\.{4,}")
+    return Games(
+        trueFalse = trueFalse.filter { it.statement.isNotBlank() },
+        fillBlanks = fillBlanks
+            .map { it.copy(sentence = blank.replace(it.sentence, "___")) }
+            .filter { it.sentence.contains("___") && it.answer.isNotBlank() },
+        flashcards = flashcards.filter { it.front.isNotBlank() && it.back.isNotBlank() },
+    )
 }
 
 /** Nettoie un quiz : bornes de correctIndex, propositions vides. */

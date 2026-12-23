@@ -5,8 +5,9 @@ Application Android, dans l'esprit de Knowunity, pour réviser les cours des enf
 1. **Photographier** les pages du cahier ou du manuel.
 2. L'IA **lit le cours et le découpe en thèmes** : une fiche par thème avec résumé, points à
    retenir, vocabulaire et exemples, rangée par enfant et par matière.
-3. Sur chaque fiche, **quiz** (QCM avec indice, correction et score) et **exercices**
-   progressifs avec indice et correction détaillée.
+3. Sur chaque fiche, **révise en jouant** : quiz (QCM), vrai ou faux, texte à trous (correction
+   tolérante), associer mots et définitions, cartes mémoire, exercices corrigés et résumé audio,
+   avec XP, niveaux et badges.
 
 ## Trois moteurs IA
 

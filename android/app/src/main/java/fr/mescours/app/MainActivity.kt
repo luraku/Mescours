@@ -48,6 +48,7 @@ import fr.mescours.app.ui.screens.AchievementsScreen
 import fr.mescours.app.ui.screens.CaptureScreen
 import fr.mescours.app.ui.screens.CourseScreen
 import fr.mescours.app.ui.screens.ExercisesScreen
+import fr.mescours.app.ui.screens.GameScreen
 import fr.mescours.app.ui.screens.HomeScreen
 import fr.mescours.app.ui.screens.NotebookLmLoginScreen
 import fr.mescours.app.ui.screens.QuizScreen
@@ -123,7 +124,17 @@ private fun App(vm: AppViewModel) {
                 ThemeScreen(vm, c, t, onBack = { nav.popBackStack() },
                     onQuiz = { nav.navigate("quiz/$c/$t") },
                     onExercises = { nav.navigate("exercises/$c/$t") },
-                    onOpenCourse = { nav.navigate("course/$c") })
+                    onOpenCourse = { nav.navigate("course/$c") },
+                    onGame = { kind -> nav.navigate("game/$c/$t/$kind") })
+            }
+            composable("game/{courseId}/{themeId}/{kind}") { entry ->
+                GameScreen(
+                    vm,
+                    entry.arguments?.getString("courseId").orEmpty(),
+                    entry.arguments?.getString("themeId").orEmpty(),
+                    entry.arguments?.getString("kind").orEmpty(),
+                    onBack = { nav.popBackStack() },
+                )
             }
             composable("quiz/{courseId}/{themeId}") { entry ->
                 QuizScreen(vm, entry.arguments?.getString("courseId").orEmpty(),

@@ -4,6 +4,7 @@ import android.util.Base64
 import fr.mescours.app.model.Course
 import fr.mescours.app.model.Exercise
 import fr.mescours.app.model.ExercisesPayload
+import fr.mescours.app.model.Games
 import fr.mescours.app.model.QuizPayload
 import fr.mescours.app.model.QuizQuestion
 import fr.mescours.app.model.StructuredCourse
@@ -64,6 +65,14 @@ class GeminiEngine(private val apiKey: String, private val model: String) : Stud
             Schemas.exercises,
         )
         return lenientJson.decodeFromString(ExercisesPayload.serializer(), extractJsonObject(text)).exercises
+    }
+
+    override suspend fun generateGames(course: Course, theme: Theme, grade: String): Games {
+        val text = generate(
+            listOf(textPart(Prompts.themeContext(course, theme)), textPart(Prompts.games(course.subject, grade, theme.title))),
+            Schemas.games,
+        )
+        return lenientJson.decodeFromString(Games.serializer(), extractJsonObject(text)).sanitized()
     }
 
     private fun textPart(text: String) = buildJsonObject { put("text", text) }
@@ -154,6 +163,19 @@ private object Schemas {
                 "hint" to str(),
             )
         ),
+    )
+
+    val games: JsonElement = obj(
+        listOf("trueFalse", "fillBlanks", "flashcards"),
+        "trueFalse" to arrayOf(
+            obj(listOf("statement", "isTrue", "explanation"),
+                "statement" to str(), "isTrue" to buildJsonObject { put("type", "BOOLEAN") }, "explanation" to str())
+        ),
+        "fillBlanks" to arrayOf(
+            obj(listOf("sentence", "answer"),
+                "sentence" to str(), "answer" to str(), "alternatives" to strArray(), "hint" to str())
+        ),
+        "flashcards" to arrayOf(obj(listOf("front", "back"), "front" to str(), "back" to str())),
     )
 
     val exercises: JsonElement = obj(

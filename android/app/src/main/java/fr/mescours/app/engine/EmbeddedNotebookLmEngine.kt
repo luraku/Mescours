@@ -4,6 +4,7 @@ import fr.mescours.app.data.SecureSessionStore
 import fr.mescours.app.model.Course
 import fr.mescours.app.model.Exercise
 import fr.mescours.app.model.ExercisesPayload
+import fr.mescours.app.model.Games
 import fr.mescours.app.model.QuizPayload
 import fr.mescours.app.model.QuizQuestion
 import fr.mescours.app.model.StructuredCourse
@@ -120,6 +121,11 @@ class EmbeddedNotebookLmEngine(
         return lenientJson.decodeFromString(ExercisesPayload.serializer(), extractNotebookJson(answer)).exercises
     }
 
+    override suspend fun generateGames(course: Course, theme: Theme, grade: String): Games {
+        val answer = call { it.ask(notebookOf(course), NotebookPrompts.gamesJson(course.subject, grade, theme.title)) }
+        return lenientJson.decodeFromString(Games.serializer(), extractNotebookJson(answer)).sanitized()
+    }
+
     // ------------------------------------------------------------ résumé audio
 
     suspend fun startAudio(course: Course, theme: Theme, grade: String, short: Boolean): String = call { c ->
@@ -225,6 +231,10 @@ $MATH
 $JSON_ONLY
 Format : {"exercises": [{"statement": "", "hint": "", "solution": "", "difficulty": "facile|moyen|difficile"}]}
 """.trim()
+
+    fun gamesJson(subject: String, grade: String, theme: String) =
+        Prompts.games(subject, grade, theme) + "\n" + JSON_ONLY + "\n" +
+            """Format : {"trueFalse": [{"statement": "", "isTrue": true, "explanation": ""}], "fillBlanks": [{"sentence": "… ___ …", "answer": "", "alternatives": [], "hint": ""}], "flashcards": [{"front": "", "back": ""}]}"""
 
     fun audioInstructions(subject: String, grade: String, theme: String) =
         "Résumé audio EN FRANÇAIS pour un élève de $grade en $subject" +

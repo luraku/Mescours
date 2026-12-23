@@ -96,6 +96,7 @@ jobs:
           MESCOURS_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           MESCOURS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          ./gradlew --no-daemon testDebugUnitTest
           ./gradlew --no-daemon assembleRelease -PversionName="$VERSION" -PversionCode="$VERSION_CODE"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/MesCours-v$VERSION.apk"
 

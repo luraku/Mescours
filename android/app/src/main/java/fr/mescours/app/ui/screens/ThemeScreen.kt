@@ -57,6 +57,7 @@ fun ThemeScreen(
     onQuiz: () -> Unit,
     onExercises: () -> Unit,
     onOpenCourse: () -> Unit,
+    onGame: (String) -> Unit,
 ) {
     val library by vm.library.collectAsState()
     val course = library.courses.find { it.id == courseId }
@@ -93,20 +94,22 @@ fun ThemeScreen(
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = {
+                GamesGrid(
+                    course = course,
+                    theme = theme,
+                    onQuiz = {
                         if (theme.quiz.isEmpty()) vm.generateQuiz(course, theme)
                         onQuiz()
-                    }, modifier = Modifier.weight(1f).height(52.dp)) {
-                        Icon(Icons.Default.Quiz, null); Text("  Quiz")
-                    }
-                    FilledTonalButton(onClick = {
+                    },
+                    onExercises = {
                         if (theme.exercises.isEmpty()) vm.generateExercises(course, theme)
                         onExercises()
-                    }, modifier = Modifier.weight(1f).height(52.dp)) {
-                        Icon(Icons.Default.EditNote, null); Text("  Exercices")
-                    }
-                }
+                    },
+                    onGame = { kind ->
+                        if (!gameReady(theme, kind)) vm.generateGames(course, theme)
+                        onGame(kind.id)
+                    },
+                )
             }
             item { AudioCard(vm, course, theme, color) }
             if (theme.keyPoints.isNotEmpty()) {

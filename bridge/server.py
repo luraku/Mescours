@@ -299,6 +299,19 @@ def _audio_path(task_id: str) -> Path:
     return AUDIO_DIR / f"{task_id}.m4a"
 
 
+@app.post("/courses/{notebook_id}/games")
+async def create_games(notebook_id: str, req: ThemeRequest, _: None = Depends(require_token)) -> dict[str, Any]:
+    """Jeux de révision (vrai/faux, textes à trous, cartes mémoire) demandés au chat du carnet."""
+    async with client() as nlm:
+        answer = await nlm.chat.ask(notebook_id, prompts.games_json(req.subject, req.grade, req.theme))
+    data = parse_json_answer(answer.answer)
+    return {
+        "trueFalse": data.get("trueFalse", []),
+        "fillBlanks": data.get("fillBlanks", []),
+        "flashcards": data.get("flashcards", []),
+    }
+
+
 @app.post("/courses/{notebook_id}/audio")
 async def start_audio(notebook_id: str, req: AudioRequest, _: None = Depends(require_token)) -> dict[str, Any]:
     """Lance un « Résumé audio » NotebookLM (podcast) ; à suivre avec GET …/audio/{taskId}."""

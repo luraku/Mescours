@@ -39,6 +39,8 @@ data class Theme(
     val examples: List<String> = emptyList(),
     val quiz: List<QuizQuestion> = emptyList(),
     val exercises: List<Exercise> = emptyList(),
+    /** Jeux d'apprentissage générés (vrai/faux, texte à trous, cartes mémoire). */
+    val games: Games? = null,
     /** Résumé audio NotebookLM : tâche en cours, fichier local une fois téléchargé, dernière erreur. */
     val audioTaskId: String? = null,
     val audioPath: String? = null,
@@ -64,6 +66,29 @@ data class Exercise(
     val solution: String,
     val difficulty: String = "moyen",
 )
+
+/** Jeux d'apprentissage d'un thème ; « Associer » est construit à partir du vocabulaire. */
+@Serializable
+data class Games(
+    val trueFalse: List<TrueFalseItem> = emptyList(),
+    val fillBlanks: List<FillBlankItem> = emptyList(),
+    val flashcards: List<Flashcard> = emptyList(),
+)
+
+@Serializable
+data class TrueFalseItem(val statement: String, val isTrue: Boolean, val explanation: String = "")
+
+/** Phrase contenant « ___ » à la place du mot attendu. */
+@Serializable
+data class FillBlankItem(
+    val sentence: String,
+    val answer: String,
+    val alternatives: List<String> = emptyList(),
+    val hint: String = "",
+)
+
+@Serializable
+data class Flashcard(val front: String, val back: String)
 
 @Serializable
 data class Library(

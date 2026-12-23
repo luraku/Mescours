@@ -54,3 +54,24 @@ def audio_instructions(subject: str, grade: str, theme: str) -> str:
         "Ton chaleureux et encourageant, phrases simples, exemples concrets du cours, "
         "et récapitulatif des points essentiels à retenir à la fin."
     )
+
+
+# Même consigne que l'app (android/.../engine/StudyEngine.kt, Prompts.GAMES).
+_GAMES = """Crée des jeux de révision pour un élève de {grade} en {subject}, uniquement sur le thème « {theme} » du cours.
+1. "trueFalse" : 8 affirmations (environ la moitié vraies), chacune avec "statement", "isTrue" (booléen)
+   et "explanation" (une phrase qui corrige ou confirme).
+2. "fillBlanks" : 6 phrases du cours où un mot ou une courte expression importante (1 à 3 mots) est remplacé
+   par exactement « ___ » : "sentence", "answer" (le mot manquant), "alternatives" (autres réponses acceptables,
+   ex. synonymes ou pluriel), "hint" (un indice).
+3. "flashcards" : 8 cartes mémoire : "front" (une notion ou une question courte), "back" (la réponse, courte).
+Écris en français, niveau adapté à {grade}. Pour toute formule, utilise la notation LaTeX entre $."""
+
+
+def games_json(subject: str, grade: str, theme: str) -> str:
+    return (
+        _GAMES.format(subject=subject, grade=grade, theme=theme)
+        + "\n" + _JSON_ONLY + "\n"
+        + 'Format : {"trueFalse": [{"statement": "", "isTrue": true, "explanation": ""}], '
+        '"fillBlanks": [{"sentence": "… ___ …", "answer": "", "alternatives": [], "hint": ""}], '
+        '"flashcards": [{"front": "", "back": ""}]}'
+    )
