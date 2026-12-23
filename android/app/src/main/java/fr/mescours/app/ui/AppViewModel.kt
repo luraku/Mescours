@@ -84,9 +84,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Course aux portes terminée par l'enfant sélectionné. */
-    fun recordRunner(mode: String, correct: Int, total: Int, score: Int, bestCombo: Int) = viewModelScope.launch {
+    fun recordRunner(
+        mode: String, style: String, correct: Int, total: Int, score: Int, bestCombo: Int, coins: Int, seconds: Int,
+    ) = viewModelScope.launch {
         val childId = _selectedChildId.value ?: library.value.children.firstOrNull()?.id ?: return@launch
-        recordProgress(childId, ProgressEvent.RunnerFinished(mode, correct, total, score, bestCombo))
+        recordProgress(childId, ProgressEvent.RunnerFinished(mode, correct, total, score, bestCombo, style, coins, seconds))
+    }
+
+    /** Contre-la-montre de calcul mental terminé par l'enfant sélectionné. */
+    fun recordChrono(correct: Int, attempted: Int) = viewModelScope.launch {
+        val childId = _selectedChildId.value ?: library.value.children.firstOrNull()?.id ?: return@launch
+        recordProgress(childId, ProgressEvent.ChronoFinished(correct, attempted))
     }
 
     fun recordExercise(course: Course, key: String) = viewModelScope.launch {

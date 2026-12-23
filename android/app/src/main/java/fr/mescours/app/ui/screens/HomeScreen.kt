@@ -249,7 +249,7 @@ private fun RunnerEntry(onClick: () -> Unit, modifier: Modifier = Modifier) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("Course aux portes", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
-            Text("Calcul mental, conjugaison et tes cours", color = Color.White.copy(alpha = 0.92f), style = MaterialTheme.typography.bodySmall)
+            Text("Calcul, conjugaison, cours, mode infini et contre-la-montre", color = Color.White.copy(alpha = 0.92f), style = MaterialTheme.typography.bodySmall)
         }
         Text("Jouer ›", color = Color.White, fontWeight = FontWeight.Bold)
     }

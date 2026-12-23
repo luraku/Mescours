@@ -1,5 +1,7 @@
 package fr.mescours.app.model
 
+import fr.mescours.app.game.runner.Trophies
+import fr.mescours.app.game.runner.Trophy
 import kotlinx.serialization.Serializable
 
 /** Progression d'un enfant : XP, série de jours, statistiques et badges débloqués. */
@@ -27,6 +29,14 @@ data class ChildProgress(
     /** Course aux portes : meilleur score et plus long combo. */
     val runnerBest: Int = 0,
     val runnerBestCombo: Int = 0,
+    /** Course infinie : meilleur temps de survie (secondes). */
+    val runnerBestSurvival: Int = 0,
+    /** Contre-la-montre : meilleur nombre de calculs justes en 60 s. */
+    val chronoBest: Int = 0,
+    /** Pièces ramassées au total dans les courses. */
+    val coinsTotal: Int = 0,
+    /** Meilleur trophée par jeu (« classic.calc », « endless.conj », « chrono »…) : rang 1 à 4. */
+    val trophies: Map<String, Int> = emptyMap(),
 )
 
 data class Level(val number: Int, val title: String, val emoji: String, val minXp: Int, val nextXp: Int?) {
@@ -44,6 +54,8 @@ data class Badge(
 /** Ce que l'enfant vient de gagner, affiché dans la fenêtre de récompense. */
 data class Reward(
     val childName: String,
+    /** Trophée gagné par cette partie (course, contre-la-montre), s'il y en a un. */
+    val trophy: Trophy? = null,
     val headline: String,
     val xp: Int,
     val newBadges: List<Badge>,
@@ -59,7 +71,19 @@ sealed interface ProgressEvent {
     /** Partie d'un jeu d'apprentissage terminée ([kind] : truefalse, fillblank, match, flashcards). */
     data class GameFinished(val themeId: String, val kind: String, val correct: Int, val total: Int) : ProgressEvent
     /** Partie de course aux portes terminée ([mode] : calcul, conjugaison, cours). */
-    data class RunnerFinished(val mode: String, val correct: Int, val total: Int, val score: Int, val bestCombo: Int) : ProgressEvent
+    data class RunnerFinished(
+        val mode: String,
+        val correct: Int,
+        val total: Int,
+        val score: Int,
+        val bestCombo: Int,
+        /** « classic » (score) ou « endless » (temps de survie). */
+        val style: String = "classic",
+        val coins: Int = 0,
+        val seconds: Int = 0,
+    ) : ProgressEvent
+    /** Contre-la-montre de calcul mental terminé (60 s). */
+    data class ChronoFinished(val correct: Int, val attempted: Int) : ProgressEvent
 }
 
 object Gamification {
@@ -120,6 +144,10 @@ object Gamification {
         Badge("runner_first", "🏃", "En piste !", "Terminer une course aux portes") { p, _ -> p.runnerBest > 0 || (p.gamesPlayed["runner"] ?: 0) > 0 },
         Badge("runner_combo10", "🚀", "Inarrêtable", "Enchaîner 10 bonnes portes dans une course") { p, _ -> p.runnerBestCombo >= 10 },
         Badge("runner_500", "🏁", "Coureur de fond", "Marquer 500 points dans une course") { p, _ -> p.runnerBest >= 500 },
+        Badge("coins100", "🪙", "Tirelire", "Ramasser 100 pièces dans les courses") { p, _ -> p.coinsTotal >= 100 },
+        Badge("endless120", "⏱️", "Survivant", "Tenir 2 minutes en course infinie") { p, _ -> p.runnerBestSurvival >= 120 },
+        Badge("chrono30", "⚡", "Éclair", "30 calculs justes en 60 secondes") { p, _ -> p.chronoBest >= 30 },
+        Badge("trophy_gold", "🎖️", "Médaille d'or", "Gagner un trophée Or ou Platine") { p, _ -> p.trophies.values.any { it >= 3 } },
     )
 
     /**
@@ -132,6 +160,7 @@ object Gamification {
         var next = p
         var gained = 0
         var headline = ""
+        var trophy: Trophy? = null
         when (event) {
             is ProgressEvent.CourseAdded -> {
                 gained = XP_COURSE
@@ -158,19 +187,36 @@ object Gamification {
                 }
             }
             is ProgressEvent.RunnerFinished -> {
-                gained = XP_RUNNER + event.correct * XP_RUNNER_PER_CORRECT + if (event.bestCombo >= 10) XP_RUNNER_COMBO_BONUS else 0
-                val record = event.score > next.runnerBest
+                gained = XP_RUNNER + event.correct * XP_RUNNER_PER_CORRECT + event.coins / 5 +
+                    if (event.bestCombo >= 10) XP_RUNNER_COMBO_BONUS else 0
+                val endless = event.style == "endless"
+                val record = if (endless) event.seconds > next.runnerBestSurvival else event.score > next.runnerBest
+                trophy = if (endless) Trophies.endless(event.seconds) else Trophies.classic(event.score)
                 next = next.copy(
                     gamesPlayed = next.gamesPlayed + ("runner" to (next.gamesPlayed["runner"] ?: 0) + 1),
                     correctAnswers = next.correctAnswers + event.correct,
-                    runnerBest = maxOf(next.runnerBest, event.score),
+                    runnerBest = if (endless) next.runnerBest else maxOf(next.runnerBest, event.score),
                     runnerBestCombo = maxOf(next.runnerBestCombo, event.bestCombo),
-                )
+                    runnerBestSurvival = if (endless) maxOf(next.runnerBestSurvival, event.seconds) else next.runnerBestSurvival,
+                    coinsTotal = next.coinsTotal + event.coins,
+                ).withTrophy(Trophies.key(event.style, event.mode), trophy)
                 headline = when {
+                    record && endless && event.seconds > 0 -> "Nouveau record : ${formatSeconds(event.seconds)} de survie !"
                     record && event.score > 0 -> "Nouveau record : ${event.score} points !"
                     event.bestCombo >= 10 -> "Combo de ${event.bestCombo}, impressionnant !"
                     else -> "Belle course !"
                 }
+            }
+            is ProgressEvent.ChronoFinished -> {
+                gained = XP_RUNNER + event.correct * XP_RUNNER_PER_CORRECT
+                val record = event.correct > next.chronoBest
+                trophy = Trophies.chrono(event.correct)
+                next = next.copy(
+                    gamesPlayed = next.gamesPlayed + ("chrono" to (next.gamesPlayed["chrono"] ?: 0) + 1),
+                    correctAnswers = next.correctAnswers + event.correct,
+                    chronoBest = maxOf(next.chronoBest, event.correct),
+                ).withTrophy("chrono", trophy)
+                headline = if (record && event.correct > 0) "Nouveau record : ${event.correct} calculs en 60 s !" else "Bien calculé !"
             }
             is ProgressEvent.GameFinished -> {
                 val perfect = event.total > 0 && event.correct >= event.total
@@ -212,6 +258,7 @@ object Gamification {
 
         val reward = Reward(
             childName = "",
+            trophy = trophy,
             headline = headline,
             xp = gained,
             newBadges = newBadges,
@@ -222,3 +269,13 @@ object Gamification {
         return next to reward
     }
 }
+
+/** Garde le meilleur trophée par jeu. */
+private fun ChildProgress.withTrophy(key: String, trophy: Trophy?): ChildProgress {
+    if (trophy == null || (trophies[key] ?: 0) >= trophy.rank) return this
+    return copy(trophies = trophies + (key to trophy.rank))
+}
+
+/** 95 → « 1 min 35 s ». */
+fun formatSeconds(seconds: Int): String =
+    if (seconds < 60) "$seconds s" else "${seconds / 60} min ${"%02d".format(seconds % 60)} s"

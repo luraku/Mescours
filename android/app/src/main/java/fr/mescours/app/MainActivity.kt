@@ -46,6 +46,7 @@ import fr.mescours.app.model.Reward
 import fr.mescours.app.ui.AppViewModel
 import fr.mescours.app.ui.screens.AchievementsScreen
 import fr.mescours.app.ui.screens.CaptureScreen
+import fr.mescours.app.ui.screens.ChronoScreen
 import fr.mescours.app.ui.screens.CourseScreen
 import fr.mescours.app.ui.screens.ExercisesScreen
 import fr.mescours.app.ui.screens.GameScreen
@@ -106,11 +107,22 @@ private fun App(vm: AppViewModel) {
                 SettingsScreen(vm, onBack = { nav.popBackStack() }, onNotebookLmLogin = { nav.navigate("nlm-login") })
             }
             composable("runner-menu") {
-                RunnerMenuScreen(vm, onBack = { nav.popBackStack() }, onPlay = { mode -> nav.navigate("runner/$mode") })
+                RunnerMenuScreen(
+                    vm,
+                    onBack = { nav.popBackStack() },
+                    onPlay = { mode, style -> nav.navigate("runner/$mode/$style") },
+                    onChrono = { nav.navigate("chrono") },
+                )
             }
-            composable("runner/{mode}") { entry ->
-                RunnerGameScreen(vm, entry.arguments?.getString("mode").orEmpty(), onBack = { nav.popBackStack() })
+            composable("runner/{mode}/{style}") { entry ->
+                RunnerGameScreen(
+                    vm,
+                    entry.arguments?.getString("mode").orEmpty(),
+                    entry.arguments?.getString("style").orEmpty(),
+                    onBack = { nav.popBackStack() },
+                )
             }
+            composable("chrono") { ChronoScreen(vm, onBack = { nav.popBackStack() }) }
             composable("achievements") { AchievementsScreen(vm, onBack = { nav.popBackStack() }) }
             composable("nlm-login") { NotebookLmLoginScreen(vm, onBack = { nav.popBackStack() }) }
             composable("subject/{subject}", listOf(navArgument("subject") { type = NavType.StringType })) { entry ->
@@ -135,7 +147,7 @@ private fun App(vm: AppViewModel) {
                     onExercises = { nav.navigate("exercises/$c/$t") },
                     onOpenCourse = { nav.navigate("course/$c") },
                     onGame = { kind -> nav.navigate("game/$c/$t/$kind") },
-                    onRunner = { nav.navigate("runner/" + Uri.encode("theme:$c:$t")) })
+                    onRunner = { nav.navigate("runner/" + Uri.encode("theme:$c:$t") + "/classic") })
             }
             composable("game/{courseId}/{themeId}/{kind}") { entry ->
                 GameScreen(
@@ -187,7 +199,7 @@ private fun RewardDialog(r: Reward, onDismiss: () -> Unit) {
         confirmButton = { Button(onClick = onDismiss) { Text("Super !") } },
         title = {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (r.newBadges.isNotEmpty() || r.levelUp != null) "🎉" else "👏", fontSize = 48.sp)
+                Text(r.trophy?.emoji ?: if (r.newBadges.isNotEmpty() || r.levelUp != null) "🎉" else "👏", fontSize = 48.sp)
                 Text(r.headline, textAlign = TextAlign.Center, fontWeight = FontWeight.ExtraBold)
             }
         },
@@ -202,6 +214,10 @@ private fun RewardDialog(r: Reward, onDismiss: () -> Unit) {
                 if (r.streakIncreased && r.streak > 1) {
                     Text("🔥 ${r.streak} jours d'affilée !", fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(top = 6.dp))
+                }
+                r.trophy?.let {
+                    Text("${it.emoji} Trophée ${it.label} !", fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
                 }
                 r.levelUp?.let {
                     Text("${it.emoji} Niveau ${it.number} : ${it.title} !", fontWeight = FontWeight.Bold,

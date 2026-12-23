@@ -29,7 +29,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.mescours.app.model.ChildProgress
+import fr.mescours.app.game.runner.Trophy
 import fr.mescours.app.model.Gamification
+import fr.mescours.app.model.formatSeconds
 import fr.mescours.app.ui.AppViewModel
 import java.text.DateFormat
 import java.util.Date
@@ -63,6 +65,31 @@ fun AchievementsScreen(vm: AppViewModel, onBack: () -> Unit) {
             item { StatTile("✍️", "${progress.exercisesDone.size}", "exercices réussis") }
             item { StatTile("⭐", "$mastered", "thèmes maîtrisés") }
             item { StatTile("🔥", "${progress.bestStreak}", "jours d'affilée (record)") }
+            item { StatTile("🏃", "${progress.runnerBest}", "points (course)") }
+            item { StatTile("♾️", formatSeconds(progress.runnerBestSurvival), "de survie (infini)") }
+            item { StatTile("⏱️", "${progress.chronoBest}", "calculs en 60 s") }
+            item { StatTile("🪙", "${progress.coinsTotal}", "pièces ramassées") }
+
+            item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("Trophées 🏆") }
+            items(TROPHY_GAMES, key = { "trophy-" + it.first }) { (key, label) ->
+                val trophy = Trophy.ofRank(progress.trophies[key] ?: 0)
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (trophy != null) Color(0xFFFFF4D6) else MaterialTheme.colorScheme.surfaceVariant,
+                            RoundedCornerShape(20.dp),
+                        )
+                        .padding(vertical = 12.dp, horizontal = 8.dp)
+                        .alpha(if (trophy != null) 1f else 0.5f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(trophy?.emoji ?: "🔒", fontSize = 30.sp)
+                    Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(trophy?.label ?: "à gagner", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
 
             item(span = { GridItemSpan(maxLineSpan) }) {
                 SectionTitle("Badges · ${progress.badges.size}/${Gamification.BADGES.size}")
@@ -113,3 +140,14 @@ private fun StatTile(emoji: String, value: String, label: String) {
             color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.height(32.dp))
     }
 }
+
+/** Jeux qui donnent des trophées : clé de stockage → libellé. */
+private val TROPHY_GAMES = listOf(
+    "classic.calc" to "Course · calcul",
+    "classic.conj" to "Course · conjugaison",
+    "classic.cours" to "Course · mes cours",
+    "endless.calc" to "Infini · calcul",
+    "endless.conj" to "Infini · conjugaison",
+    "endless.cours" to "Infini · mes cours",
+    "chrono" to "Contre-la-montre",
+)
