@@ -1,5 +1,29 @@
 # Journal des versions
 
+## v0.2.0 — jeux d'apprentissage et NotebookLM 0.8.7 (23/12/2026)
+
+### Nouveautés
+- **Révise en jouant** : chaque fiche propose une grille de jeux, en plus du quiz et des exercices :
+  - ✅ **Vrai ou faux** en rafale, avec explication après chaque réponse ;
+  - ✏️ **Texte à trous** : taper le mot manquant, correction tolérante (accents, majuscules,
+    articles, une faute de frappe), indice et réponse à la demande ;
+  - 🔗 **Associer** mots et définitions, à partir du vocabulaire de la fiche ;
+  - 🃏 **Cartes mémoire** à retourner, les cartes « à revoir » repassent en fin de paquet.
+- **Gamification** : XP pour chaque partie (bonus sans faute) et 3 nouveaux badges :
+  🎲 Touche-à-jeux, 🎮 Joueur assidu, 🐘 Mémoire d'éléphant.
+
+### Mises à jour NotebookLM (notebooklm-py 0.8.7)
+- Quiz du Studio générés directement en français et limités aux QCM à une bonne réponse ;
+  la langue de sortie du compte NotebookLM n'est plus modifiée.
+- Connexion Google acceptée même sans le cookie `__Secure-1PSIDTS` quand les autres cookies
+  d'identification sont présents.
+- Passerelle mise à jour vers notebooklm-py 0.8.7 (nouvelle route `/courses/{id}/games`) :
+  relancer « Installer la passerelle » pour en profiter.
+
+### Installation
+Télécharger `MesCours-v0.2.0.apk` ci-dessous et l'installer par-dessus la version précédente :
+cours, réglages et progression sont conservés.
+
 ## v0.1.0 — première version (11/11/2026)
 
 Application Android pour réviser les cours des enfants, dans l'esprit de Knowunity.
