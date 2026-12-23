@@ -1,5 +1,8 @@
 # Mes Cours
 
+Application pour utiliser l’IA pour générer des quiz et des résumés, et produire les cours et les
+exercices à partir des photos 📷.
+
 Application Android, dans l'esprit de Knowunity, pour réviser les cours des enfants :
 
 1. **Photographier** les pages du cahier ou du manuel.
