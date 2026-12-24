@@ -1,5 +1,14 @@
 # Journal des versions
 
+## v0.4.1 — course plus lisible (24/12/2026)
+
+- 🔠 **Réponses en grand** sous la question, alignées sur les trois voies : la voie de la mascotte
+  est surlignée, et toucher une réponse y emmène directement. Panneaux plus grands sur la piste.
+- ⏳ **Ralentissement mieux placé** : il commence quand les portes sont proches et lisibles, et
+  laisse toujours 5 secondes pour choisir, même à pleine vitesse (au moins 3,5 s en mode infini).
+- 🇫🇷 **Questions en français** : les quiz de cours restés en anglais (générés avant le passage au
+  français) sont écartés de la course, et le menu propose de les régénérer en français.
+
 ## v0.4.0 — course v2, mode infini, trophées et contre-la-montre (23/12/2026)
 
 ### Course aux portes
