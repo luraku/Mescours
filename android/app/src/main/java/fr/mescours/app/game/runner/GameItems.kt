@@ -239,10 +239,39 @@ class ConjugationGenerator(private val level: Int, private val rng: Random = Ran
 
 // ------------------------------------------------------------------ questions des cours
 
+/** Détection simple de la langue d'un texte (mots outils français / anglais). */
+object Language {
+    private val EN = setOf(
+        "the", "is", "are", "of", "and", "what", "which", "who", "to", "in", "an", "this", "that", "these",
+        "does", "do", "how", "why", "with", "for", "from", "it", "be", "by", "not", "or", "was", "were",
+        "has", "have", "can", "will", "its", "their", "true", "false", "when", "where", "into", "between",
+    )
+    private val FR = setOf(
+        "le", "la", "les", "de", "des", "du", "et", "est", "un", "une", "quel", "quelle", "quels", "quelles",
+        "que", "qui", "dans", "pour", "sur", "au", "aux", "pas", "ce", "cette", "ces", "il", "elle", "sont",
+        "à", "avec", "par", "son", "sa", "ses", "leur", "comment", "pourquoi", "vrai", "faux", "d'un", "d'une",
+    )
+
+    /** Vrai si le texte est probablement en anglais (plus de mots outils anglais que français). */
+    fun looksEnglish(text: String): Boolean {
+        val words = text.lowercase().split(Regex("[^\\p{L}']+")).filter { it.isNotBlank() }
+        val en = words.count { it in EN }
+        val fr = words.count { it in FR || it.startsWith("l'") || it.startsWith("d'") || it.startsWith("qu'") }
+        return en >= 2 && en > fr
+    }
+}
+
 /** Questions des cours de l'enfant (quiz QCM et vrai/faux) adaptées aux portes. */
 object CourseItems {
     private const val MAX_CHOICE = 42
 
+    /** Fiches dont le quiz enregistré est en anglais (généré avant le passage au français). */
+    fun englishQuizThemes(courses: List<Course>) = courses.flatMap { c ->
+        c.themes.filter { t -> t.quiz.isNotEmpty() && Language.looksEnglish(t.quiz.joinToString(" ") { it.question + " " + it.options.joinToString(" ") }) }
+            .map { c to it }
+    }
+
+    /** Questions en français uniquement : les questions anglaises sont écartées. */
     fun from(courses: List<Course>, rng: Random = Random.Default): List<GameItem> {
         val out = mutableListOf<GameItem>()
         for (course in courses) for (theme in course.themes) {
@@ -250,10 +279,12 @@ object CourseItems {
                 val options = q.options.map(MathFormat::toPlainText)
                 val answer = options.getOrNull(q.correctIndex) ?: return@forEach
                 if (options.any { it.length > MAX_CHOICE }) return@forEach
+                if (Language.looksEnglish(q.question + " " + options.joinToString(" "))) return@forEach
                 out += item(MathFormat.toPlainText(q.question), answer, options, rng,
                     MathFormat.toPlainText(q.explanation), "cours.${theme.id}")
             }
             theme.games?.trueFalse.orEmpty().forEach { tf ->
+                if (Language.looksEnglish(tf.statement)) return@forEach
                 val choices = listOf("Vrai", "Faux")
                 out += GameItem(MathFormat.toPlainText(tf.statement), choices, if (tf.isTrue) 0 else 1,
                     MathFormat.toPlainText(tf.explanation), "cours.${theme.id}")

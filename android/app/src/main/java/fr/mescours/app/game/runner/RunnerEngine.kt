@@ -10,8 +10,9 @@ import kotlin.random.Random
  * [VIEW] correspond à l'horizon. Quand la rangée de portes arrive (d ≤ 0), la voie du joueur décide.
  *
  * Règles :
- * - **ralentissement systématique** quand les portes approchent (zone [SLOW_FAR] → 0), pour laisser
- *   le temps de lire et de choisir ;
+ * - **ralentissement systématique** quand les portes sont proches et lisibles (à partir de
+ *   [SLOW_START]) : les dernières unités avant les portes durent toujours [decisionWindow] secondes,
+ *   quelle que soit la vitesse de course, pour laisser le temps de lire et de choisir ;
  * - **pièces** alignées sur une voie au hasard, pour inciter à changer de voie ;
  * - **obstacles** au hasard, mais **jamais dans les [SAFE] dernières unités avant les portes**, jamais
  *   sur une pièce, et jamais sur toute la largeur de la piste ;
@@ -70,12 +71,26 @@ class RunnerEngine(
     /** Voies occupées par les réponses : 3 réponses → 0,1,2 ; 2 réponses → 0 et 2. */
     fun lanesFor(item: GameItem): List<Int> = if (item.choices.size == 2) listOf(0, 2) else listOf(0, 1, 2)
 
-    /** Facteur de vitesse : 1 loin des portes, ralenti à [SLOW_FACTOR] quand elles approchent. */
+    /**
+     * Temps garanti pour parcourir la zone ralentie : [DECISION_TIME] s ; en mode infini il se réduit
+     * doucement avec le temps de course, sans descendre sous [MIN_DECISION_TIME] s.
+     */
+    val decisionWindow: Float
+        get() = if (style == Style.ENDLESS) (DECISION_TIME - elapsed / 90f).coerceAtLeast(MIN_DECISION_TIME) else DECISION_TIME
+
+    /** Vitesse d'approche dans la zone ralentie, indépendante de la vitesse de course. */
+    private val approachSpeed get() = (SLOW_START - SLOW_RAMP) / decisionWindow
+
+    /** Facteur de vitesse : 1 tant que les portes sont loin, puis ralenti jusqu'à [approachSpeed]. */
     fun slowFactor(): Float {
         if (phase != Phase.RUNNING) return 1f
-        val t = ((SLOW_FAR - gateD) / SLOW_RAMP).coerceIn(0f, 1f)
-        return 1f - (1f - SLOW_FACTOR) * t
+        val target = (approachSpeed / speed).coerceAtMost(1f)
+        val t = ((SLOW_START - gateD) / SLOW_RAMP).coerceIn(0f, 1f)
+        return 1f - (1f - target) * t
     }
+
+    /** Vrai quand les portes sont dans la zone ralentie (affichage des réponses en grand). */
+    val deciding get() = phase == Phase.RUNNING && gateD < SLOW_START
 
     /** Profondeur d'affichage : 0 à l'horizon, 1 au niveau du joueur (null si hors champ). */
     fun viewZ(d: Float): Float? = if (d < -0.02f || d > VIEW) null else (1f - d / VIEW).coerceAtMost(1f)
@@ -228,10 +243,12 @@ class RunnerEngine(
         const val VIEW = 1.0f
         /** Distance d'apparition d'une nouvelle rangée de portes (un peu au-delà de l'horizon). */
         const val GATE_SPAWN = 1.5f
-        /** Début et largeur de la rampe de ralentissement, et vitesse réduite. */
-        const val SLOW_FAR = 0.85f
-        const val SLOW_RAMP = 0.12f
-        const val SLOW_FACTOR = 0.4f
+        /** Début et largeur de la rampe de ralentissement (portes déjà grandes à l'écran). */
+        const val SLOW_START = 0.55f
+        const val SLOW_RAMP = 0.06f
+        /** Durée garantie de la zone ralentie (secondes). */
+        const val DECISION_TIME = 5.0f
+        const val MIN_DECISION_TIME = 3.5f
         /** Aucun obstacle (ni pièce) dans ces dernières unités avant les portes. */
         const val SAFE = 0.5f
         const val FIRST_OBJECT = 0.55f

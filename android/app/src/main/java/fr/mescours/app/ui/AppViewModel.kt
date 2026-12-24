@@ -556,6 +556,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Régénère, l'un après l'autre, les quiz enregistrés en anglais (avant le passage au français). */
+    fun regenerateQuizzes(items: List<Pair<Course, Theme>>) = viewModelScope.launch {
+        items.forEach { (course, theme) -> generateQuiz(course, theme).join() }
+        _message.value = "Quiz régénérés en français : ils sont de nouveau dans la course."
+    }
+
     fun generateExercises(course: Course, theme: Theme, count: Int = 5) = viewModelScope.launch {
         val grade = childOf(course)?.grade ?: ""
         _busy.value = "Création des exercices « ${theme.title} »…"

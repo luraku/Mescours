@@ -2,6 +2,7 @@ package fr.mescours.app.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -102,6 +104,9 @@ fun RunnerMenuScreen(vm: AppViewModel, onBack: () -> Unit, onPlay: (mode: String
         CourseItems.from(library.courses.filter { it.childId == child?.id }).size
     }
     var style by rememberSaveable { mutableStateOf("classic") }
+    val englishQuizzes = remember(library, child) {
+        CourseItems.englishQuizThemes(library.courses.filter { it.childId == child?.id })
+    }
 
     Scaffold(topBar = { BackTopBar("🏃 Course aux portes", onBack) }) { padding ->
         Column(
@@ -124,6 +129,16 @@ fun RunnerMenuScreen(vm: AppViewModel, onBack: () -> Unit, onPlay: (mode: String
                 else "Tiens le plus longtemps possible : la vitesse augmente, ton temps de survie est le record à battre.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (englishQuizzes.isNotEmpty()) {
+                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3BF))) {
+                    Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("🇬🇧 ${englishQuizzes.size} fiche(s) ont un quiz en anglais", fontWeight = FontWeight.Bold)
+                        Text("Ils ont été générés avant le passage au français : la course les ignore. " +
+                            "Régénère-les pour retrouver leurs questions en français.", style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = { vm.regenerateQuizzes(englishQuizzes) }) { Text("Régénérer en français") }
+                    }
+                }
+            }
             listOf("calc" to "🔢", "conj" to "📖", "cours" to "📚").forEach { (mode, emoji) ->
                 val enabled = mode != "cours" || courseQuestions > 0
                 val key = Trophies.key(style, mode)
@@ -283,7 +298,10 @@ fun RunnerGameScreen(vm: AppViewModel, mode: String, styleId: String, onBack: ()
                     )
                 }
             }
-            if (engine.phase == RunnerEngine.Phase.RUNNING && engine.slowFactor() < 0.95f) {
+            engine.item?.takeIf { engine.phase == RunnerEngine.Phase.RUNNING }?.let { item ->
+                AnswerBar(engine, item, colors.accent)
+            }
+            if (engine.deciding) {
                 Text(
                     "⏳ Choisis ta porte !",
                     color = Color.White, fontWeight = FontWeight.Bold,
@@ -371,6 +389,44 @@ fun RunnerGameScreen(vm: AppViewModel, mode: String, styleId: String, onBack: ()
     }
 }
 
+/**
+ * Les réponses en grand, alignées sur les trois voies (gauche, milieu, droite) : la voie du joueur
+ * est surlignée, et toucher une réponse amène la mascotte sur sa voie.
+ */
+@Composable
+private fun AnswerBar(engine: RunnerEngine, item: GameItem, accent: Color) {
+    val lanes = engine.lanesFor(item)
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (laneIndex in 0..2) {
+            val choice = lanes.indexOf(laneIndex)
+            if (choice < 0) {
+                Spacer(Modifier.weight(1f))
+                continue
+            }
+            val selected = engine.lane == laneIndex
+            Card(
+                Modifier.weight(1f).heightIn(min = 76.dp).clickable { engine.moveTo(laneIndex) },
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(if (selected) 4.dp else 2.dp, if (selected) accent else Color.White),
+                colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFFFFF9DB) else Color.White.copy(alpha = 0.96f)),
+                elevation = CardDefaults.cardElevation(if (selected) 8.dp else 3.dp),
+            ) {
+                Box(Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(8.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        item.choices[choice],
+                        fontSize = if (item.choices[choice].length > 18) 17.sp else 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF1E1B3A),
+                        textAlign = TextAlign.Center,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun HudPill(text: String, color: Color, big: Boolean = false) {
     Text(
@@ -427,7 +483,7 @@ private fun RunnerCanvas(engine: RunnerEngine, colors: RunnerTheme, laneAnim: Fl
         val horizon = h * 0.36f
         val cx = w / 2f
         val bottom = h
-        fun depth(z: Float) = z * z // accélère l'approche près du joueur
+        fun depth(z: Float) = z * kotlin.math.sqrt(z) // z^1,5 : les objets grossissent assez tôt pour être lus
         fun halfRoad(p: Float) = w * (0.035f + 0.43f * p)
         fun yAt(p: Float) = horizon + (bottom - horizon) * p
         fun laneX(lane: Float, p: Float) = cx + (lane - 1f) * (2f * halfRoad(p) / 3f)
@@ -482,7 +538,7 @@ private fun RunnerCanvas(engine: RunnerEngine, colors: RunnerTheme, laneAnim: Fl
                 val lanes = engine.lanesFor(item)
                 drawables += Drawable(engine.gateD) {
                     item.choices.forEachIndexed { i, text ->
-                        drawGate(measurer, text, laneX(lanes[i].toFloat(), p), yAt(p), 2f * halfRoad(p) / 3f * 0.9f, colors.accent)
+                        drawGate(measurer, text, laneX(lanes[i].toFloat(), p), yAt(p), 2f * halfRoad(p) / 3f * 0.98f, colors.accent)
                     }
                 }
             }
@@ -514,8 +570,8 @@ private const val PLAYER_P = 0.86f
 
 private fun DrawScope.drawGate(measurer: androidx.compose.ui.text.TextMeasurer, text: String, x: Float, y: Float, width: Float, accent: Color) {
     if (width < 12f) return
-    val boardH = width * 0.42f
-    val postH = width * 0.55f
+    val boardH = width * 0.55f
+    val postH = width * 0.45f
     // Poteaux.
     drawRect(Color(0xFFB0BEC5), Offset(x - width / 2f + width * 0.06f, y - postH), Size(width * 0.05f, postH))
     drawRect(Color(0xFFB0BEC5), Offset(x + width / 2f - width * 0.11f, y - postH), Size(width * 0.05f, postH))
@@ -523,13 +579,13 @@ private fun DrawScope.drawGate(measurer: androidx.compose.ui.text.TextMeasurer, 
     val top = y - postH - boardH
     drawRoundRect(accent, Offset(x - width / 2f, top), Size(width, boardH), CornerRadius(width * 0.08f))
     drawRoundRect(Color.White, Offset(x - width / 2f + 4f, top + 4f), Size(width - 8f, boardH - 8f), CornerRadius(width * 0.07f))
-    if (width < 60f) return
-    val fontPx = (boardH * 0.32f).coerceIn(10f, 64f)
+    if (width < 50f) return
+    val fontPx = (boardH * 0.36f).coerceIn(12f, 80f)
     val layout = measurer.measure(
         text,
         style = TextStyle(fontSize = (fontPx / density).sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E1B3A), textAlign = TextAlign.Center),
         constraints = Constraints(maxWidth = (width - 16f).toInt().coerceAtLeast(1)),
-        maxLines = 2,
+        maxLines = 3,
         overflow = TextOverflow.Ellipsis,
     )
     drawText(layout, topLeft = Offset(x - layout.size.width / 2f, top + (boardH - layout.size.height) / 2f))

@@ -1,6 +1,11 @@
 package fr.mescours.app
 
 import fr.mescours.app.game.runner.ConjugationGenerator
+import fr.mescours.app.game.runner.CourseItems
+import fr.mescours.app.game.runner.Language
+import fr.mescours.app.model.Course
+import fr.mescours.app.model.QuizQuestion
+import fr.mescours.app.model.Theme
 import fr.mescours.app.game.runner.GameItem
 import fr.mescours.app.game.runner.MathGenerator
 import fr.mescours.app.game.runner.RunnerEngine
@@ -87,23 +92,21 @@ class RunnerEngineTest {
         assertTrue(endless.speed > startSpeed)
     }
 
-    @Test fun gatesAlwaysSlowDownWhenTheyApproach() {
-        val e = plain({ GameItem("q", listOf("a", "b", "c"), 1) })
-        e.start()
-        assertEquals(1f, e.slowFactor(), 0.001f) // portes encore loin
-        var timeFast = 0f
-        var timeSlow = 0f
-        while (e.phase == RunnerEngine.Phase.RUNNING) {
-            if (e.gateD > RunnerEngine.SLOW_FAR) timeFast += 0.02f
-            if (e.gateD < RunnerEngine.SLOW_FAR - RunnerEngine.SLOW_RAMP) {
-                assertEquals(RunnerEngine.SLOW_FACTOR, e.slowFactor(), 0.001f)
-                timeSlow += 0.02f
+    @Test fun slowdownStartsLateAndAlwaysLeavesTheSameDecisionTime() {
+        for (startSpeed in listOf(0.30f, 0.62f)) { // vitesse de départ et vitesse maximale
+            val e = RunnerEngine({ GameItem("q", listOf("a", "b", "c"), 1) }, withObstacles = false, withCoins = false,
+                startSpeed = startSpeed)
+            e.start()
+            var timeSlow = 0f
+            while (e.phase == RunnerEngine.Phase.RUNNING) {
+                if (e.gateD > RunnerEngine.SLOW_START) assertEquals(1f, e.slowFactor(), 0.001f) // pas de ralenti trop tôt
+                if (e.gateD < RunnerEngine.SLOW_START - RunnerEngine.SLOW_RAMP) timeSlow += 0.01f
+                e.update(0.01f)
             }
-            e.update(0.02f)
+            // La zone ralentie dure toujours environ DECISION_TIME, même à pleine vitesse.
+            assertTrue("vitesse $startSpeed : $timeSlow s", timeSlow >= RunnerEngine.DECISION_TIME - 0.1f)
+            assertTrue("vitesse $startSpeed : $timeSlow s", timeSlow <= RunnerEngine.DECISION_TIME + 0.3f)
         }
-        // La zone ralentie (plus courte en distance) dure plus longtemps que l'approche rapide.
-        assertTrue("lent $timeSlow s, rapide $timeFast s", timeSlow > timeFast)
-        assertTrue(timeSlow >= 4f)
     }
 
     @Test fun obstaclesNeverBlockTheLastMetersNorCoinsNorTheWholeRoad() {
@@ -233,5 +236,26 @@ class GeneratorsTest {
         }
         assertEquals(0, gradeLevel("CP"))
         assertEquals(5, gradeLevel("6e"))
+    }
+}
+
+class LanguageTest {
+    @Test fun detectsEnglishQuestions() {
+        assertTrue(Language.looksEnglish("What is the main idea of the text?"))
+        assertTrue(Language.looksEnglish("Which of these is a fraction?"))
+        assertTrue(!Language.looksEnglish("Quelle est l'idée principale du texte ?"))
+        assertTrue(!Language.looksEnglish("Comment qualifie-t-on une fraction comme 2/3 ?"))
+        assertTrue(!Language.looksEnglish("7 × 8 = ?"))
+    }
+
+    @Test fun englishQuizzesAreLeftOutOfTheRace() {
+        val en = QuizQuestion("What is the capital of France?", listOf("Paris", "Lyon", "Nice"), 0)
+        val fr = QuizQuestion("Quelle est la capitale de la France ?", listOf("Paris", "Lyon", "Nice"), 0)
+        val course = Course(childId = "c", subject = "Géographie", title = "Villes",
+            themes = listOf(Theme(id = "t1", title = "A", quiz = listOf(en)), Theme(id = "t2", title = "B", quiz = listOf(fr))))
+        val items = CourseItems.from(listOf(course))
+        assertEquals(1, items.size)
+        assertTrue(items.single().prompt.startsWith("Quelle"))
+        assertEquals(listOf("t1"), CourseItems.englishQuizThemes(listOf(course)).map { it.second.id })
     }
 }
